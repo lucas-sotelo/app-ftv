@@ -5,6 +5,7 @@ import type {
   GroupRow,
   MyRankingPositionRow,
 } from "@/lib/supabase/database.types";
+import { getCurrentUser } from "@/lib/supabase/server";
 import type { Client, GroupContext } from "./types";
 
 export interface UserGroup {
@@ -21,9 +22,16 @@ export interface UserGroup {
 export const listUserGroups = cache(async function listUserGroups(
   supabase: Client,
 ): Promise<UserGroup[]> {
+  const user = await getCurrentUser(supabase);
+  if (!user) return [];
+
+  // O filtro por user_id é obrigatório: a RLS de group_members deixa ler as
+  // linhas de TODOS os membros dos meus grupos, então sem ele vinha uma linha
+  // por membro (grupo repetido N vezes, e com o papel de outra pessoa).
   const { data, error } = await supabase
     .from("group_members")
     .select("role, groups!inner(*)")
+    .eq("user_id", user.id)
     .order("joined_at", { ascending: true });
 
   if (error) throw error;
@@ -79,27 +87,29 @@ export const getGroupContext = cache(async function getGroupContext(
   supabase: Client,
   slug: string,
 ): Promise<GroupContext | null> {
-  const { data: group, error } = await supabase
+  const user = await getCurrentUser(supabase);
+  if (!user) return null;
+
+  // Grupo + papel numa única ida ao banco (antes: groups e depois a RPC
+  // current_group_role, em série). O inner join com a linha do PRÓPRIO
+  // usuário em group_members faz o grupo sumir quando ele não é membro.
+  const { data, error } = await supabase
     .from("groups")
-    .select("*")
+    .select("*, group_members!inner(role)")
     .eq("slug", slug)
+    .eq("group_members.user_id", user.id)
     .maybeSingle();
 
   if (error) throw error;
-  if (!group) return null;
+  if (!data) return null;
 
-  // RLS em group_members deixa qualquer membro ler as linhas de TODOS os
-  // membros do grupo (necessário para listGroupMembers) — então filtrar só
-  // por group_id aqui devolveria uma linha por membro, não a do usuário
-  // atual. current_group_role já resolve isso no servidor via auth.uid().
-  const { data: role, error: roleError } = await supabase.rpc("current_group_role", {
-    target_group_id: group.id,
-  });
-
-  if (roleError) throw roleError;
+  const { group_members: membership, ...group } = data as unknown as GroupRow & {
+    group_members: { role: GroupRole }[];
+  };
+  const role = membership?.[0]?.role;
   if (!role) return null;
 
-  return { group, role };
+  return { group: group as GroupRow, role };
 });
 
 export interface GroupMemberEntry {

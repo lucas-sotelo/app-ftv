@@ -38,19 +38,27 @@ export const createClient = cache(async function createClient() {
   });
 });
 
+export interface CurrentUser {
+  id: string;
+  email: string | null;
+}
+
 /**
- * Usuário autenticado validado no servidor, ou null.
+ * Usuário autenticado com o JWT verificado, ou null.
  *
- * Memoizado por requisição: `auth.getUser()` sempre revalida contra o
- * servidor de Auth (ao contrário de `getSession()`), então mesmo reusando a
- * mesma instância de cliente cada chamada seria um novo round-trip sem este
- * cache().
+ * `getClaims()` valida a assinatura do token localmente quando o projeto usa
+ * chaves de assinatura assimétricas (JWKS fica em cache), sem a ida ao
+ * servidor de Auth que `getUser()` faz SEMPRE — era um round-trip extra em
+ * toda navegação, somado ao do proxy. Com segredo simétrico (legado) ele cai
+ * sozinho numa validação no servidor, então nunca fica menos seguro.
+ *
+ * Memoizado por requisição: layout, página e seções chamam várias vezes.
  */
 export const getCurrentUser = cache(async function getCurrentUser(
   supabase: Awaited<ReturnType<typeof createClient>>,
-) {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user;
+): Promise<CurrentUser | null> {
+  const { data, error } = await supabase.auth.getClaims();
+  if (error || !data?.claims?.sub) return null;
+  const email = data.claims.email;
+  return { id: data.claims.sub, email: typeof email === "string" ? email : null };
 });

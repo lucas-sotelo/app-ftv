@@ -7,16 +7,20 @@ import {
   parseStatsMonth,
   parseStatsTab,
   parseStatsView,
+  parseStatsYear,
   statsFiltersToParams,
 } from "@/lib/stats/filters";
 import { applySort, nextSortHref, parseSort } from "@/lib/stats/sort";
 import { formatDate, formatPercent, formatPlainDate, formatGames } from "@/lib/utils/format";
 import { composePlayedAt, todayInZone } from "@/lib/utils/played-at";
 import {
+  currentYear,
   currentYearMonth,
+  isYear,
   isYearMonth,
   resolveMonthPeriod,
   resolvePeriod,
+  resolveYearPeriod,
 } from "@/lib/utils/period";
 
 const TZ = "America/Sao_Paulo";
@@ -199,5 +203,31 @@ describe("ordenação da tabela", () => {
     expect(nextSortHref("/g/estatisticas", { ordem: "jogos" }, current, "posicao")).toBe(
       "/g/estatisticas",
     );
+  });
+});
+
+describe("ranking anual", () => {
+  it("resolve um ano civil no fuso do grupo", () => {
+    const period = resolveYearPeriod("2025", TZ);
+    expect(period.preset).toBe("year");
+    // 1º/01 00:00 em São Paulo (UTC-3) = 03:00 UTC.
+    expect(period.from?.toISOString()).toBe("2025-01-01T03:00:00.000Z");
+    expect(period.to?.toISOString()).toBe("2026-01-01T03:00:00.000Z");
+  });
+
+  it("ano atual segue o fuso do grupo na virada do ano", () => {
+    // 31/12/2025 23:30 em São Paulo já é 2026 em UTC.
+    expect(currentYear(TZ, new Date("2026-01-01T02:30:00Z"))).toBe("2025");
+  });
+
+  it("valida o parâmetro ano e cai no ano vigente quando inválido", () => {
+    expect(isYear("2026")).toBe(true);
+    expect(isYear("26")).toBe(false);
+    expect(parseStatsYear({ ano: "2024" }, TZ)).toBe("2024");
+    expect(parseStatsYear({ ano: "abc" }, TZ)).toBe(currentYear(TZ));
+  });
+
+  it("aceita a visão anual", () => {
+    expect(parseStatsView({ visao: "anual" })).toBe("anual");
   });
 });

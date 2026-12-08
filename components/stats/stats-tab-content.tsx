@@ -80,22 +80,29 @@ export async function IndividualTabContent({
   group,
   players,
 }: StatsTabBaseProps & { group: GroupRow; players: PlayerRow[] }) {
-  const rows = await fetchPlayerStats(supabase, {
-    ...query,
-    playerId: filters.playerId,
-    minAttendancePercent: group.min_attendance_percent,
-  });
+  // As conquistas não dependem do resultado do ranking: buscar para os
+  // jogadores do grupo em paralelo poupa um round-trip inteiro ao banco.
+  const [rows, badgesByPlayerId] = await Promise.all([
+    fetchPlayerStats(supabase, {
+      ...query,
+      playerId: filters.playerId,
+      minAttendancePercent: group.min_attendance_percent,
+    }),
+    fetchLatestBadgesByPlayer(
+      supabase,
+      group.id,
+      players.filter((p) => !p.is_guest).map((p) => p.id),
+    ),
+  ]);
   const nicknameByPlayerId = new Map(players.map((p) => [p.id, p.nickname]));
-  const badgesByPlayerId = await fetchLatestBadgesByPlayer(
-    supabase,
-    group.id,
-    rows.map((row) => row.player_id),
-  );
 
   // Posição, aproveitamento e elegibilidade já vêm prontos do banco — o
   // front só separa em duas listas visuais a partir do boolean pronto,
-  // nunca recalcula percentual de presença.
-  const filteredRows = rows.filter((row) => matchesSearch(row.display_name, filters.search));
+  // nunca recalcula percentual de presença. Convidados não participam do
+  // ranking (nem como aspirantes).
+  const filteredRows = rows.filter(
+    (row) => !row.is_guest && matchesSearch(row.display_name, filters.search),
+  );
   const mainRows = filteredRows.filter((row) => row.meets_min_attendance);
   const aspiranteRows = filteredRows.filter((row) => !row.meets_min_attendance);
   const lastMainIndex = mainRows.length - 1;

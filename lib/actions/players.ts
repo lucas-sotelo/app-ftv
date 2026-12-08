@@ -101,7 +101,7 @@ export async function updatePlayerAction(
   }
 }
 
-/** Desativar preserva o histórico; por isso não existe "excluir jogador". */
+/** Desativar preserva o histórico (excluir só vale para quem nunca jogou). */
 export async function setPlayerActiveAction(
   playerId: string,
   slug: string,
@@ -191,6 +191,81 @@ export async function linkPlayerToUserAction(
       .update({ linked_user_id: userId })
       .eq("id", playerId);
     if (error) return failure(error);
+    revalidatePath(`/${slug}`, "layout");
+    return success();
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function renamePlayerAction(
+  playerId: string,
+  slug: string,
+  input: { displayName: string },
+): Promise<ActionResult> {
+  const parsed = playerSchema.pick({ displayName: true }).safeParse(input);
+  if (!parsed.success) return failure(new Error(parsed.error.issues[0].message));
+
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("players")
+      .update({ display_name: parsed.data.displayName })
+      .eq("id", playerId);
+    if (error) return failure(error);
+    revalidatePath(`/${slug}`, "layout");
+    return success();
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/**
+ * Convidado <-> frequente. Virar frequente pode esbarrar no índice único de
+ * nome (players_group_normalized_name_key), que só vale para não convidados:
+ * o erro já é traduzido para "Já existe um jogador com esse nome".
+ */
+export async function setPlayerGuestAction(
+  playerId: string,
+  slug: string,
+  isGuest: boolean,
+): Promise<ActionResult> {
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("players")
+      .update({ is_guest: isGuest })
+      .eq("id", playerId);
+    if (error) return failure(error);
+    revalidatePath(`/${slug}`, "layout");
+    return success();
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/**
+ * Exclusão definitiva: só é possível para quem nunca entrou em partida
+ * (match_players referencia players sem cascade, então o banco recusa).
+ * Com histórico, o caminho continua sendo desativar.
+ */
+export async function deletePlayerAction(playerId: string, slug: string): Promise<ActionResult> {
+  try {
+    const supabase = await createClient();
+    const { error, count } = await supabase
+      .from("players")
+      .delete({ count: "exact" })
+      .eq("id", playerId);
+    if (error) {
+      if (error.code === "23503") {
+        return {
+          ok: false,
+          error: "Este jogador já tem partidas registradas. Desative-o para preservar o histórico.",
+        };
+      }
+      return failure(error);
+    }
+    if (!count) return { ok: false, error: "Você não tem permissão para excluir este jogador." };
     revalidatePath(`/${slug}`, "layout");
     return success();
   } catch (error) {

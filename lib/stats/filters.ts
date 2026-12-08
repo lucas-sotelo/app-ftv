@@ -1,6 +1,8 @@
 import {
+  currentYear,
   currentYearMonth,
   isPeriodPreset,
+  isYear,
   isYearMonth,
   resolvePeriod,
   type PeriodPreset,
@@ -30,8 +32,8 @@ export type StatsTab = (typeof STATS_TABS)[number];
 export const CONFRONTO_TABS = ["jogadores", "duplas"] as const;
 export type ConfrontoTab = (typeof CONFRONTO_TABS)[number];
 
-/** Sub-visão da aba Individual: mês vigente (com histórico) ou grupo inteiro. */
-export const STATS_VIEWS = ["mensal", "geral"] as const;
+/** Sub-visão da aba Individual: mês selecionado, ano selecionado ou grupo inteiro. */
+export const STATS_VIEWS = ["mensal", "anual", "geral"] as const;
 export type StatsView = (typeof STATS_VIEWS)[number];
 
 export type SearchParamsInput = Record<string, string | string[] | undefined>;
@@ -92,6 +94,12 @@ export function parseStatsView(params: SearchParamsInput): StatsView {
 export function parseStatsMonth(params: SearchParamsInput, timeZone: string): string {
   const value = single(params.mes);
   return isYearMonth(value) ? value : currentYearMonth(timeZone);
+}
+
+/** Ano selecionado na visão Anual ("YYYY"); padrão: ano vigente no fuso do grupo. */
+export function parseStatsYear(params: SearchParamsInput, timeZone: string): string {
+  const value = single(params.ano);
+  return isYear(value) ? value : currentYear(timeZone);
 }
 
 /** Serializa apenas o que difere do padrão — URLs curtas e legíveis. */

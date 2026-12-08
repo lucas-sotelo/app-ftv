@@ -730,6 +730,10 @@ export interface Database {
           last_session_played_on: string | null;
         }[];
       };
+      stats_months: {
+        Args: { p_group_id: string };
+        Returns: { month_start: string }[];
+      };
       my_ranking_positions: {
         Args: Record<string, never>;
         Returns: {

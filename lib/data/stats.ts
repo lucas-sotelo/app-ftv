@@ -121,11 +121,7 @@ export async function fetchPlayerMonthlyStats(
  * Nenhuma estatística é lida ou calculada aqui, apenas os buckets de mês.
  */
 export async function listStatsMonths(supabase: Client, groupId: string): Promise<string[]> {
-  const { data, error } = await supabase
-    .from("v_player_monthly_stats")
-    .select("month_start")
-    .eq("group_id", groupId)
-    .order("month_start", { ascending: false });
+  const { data, error } = await supabase.rpc("stats_months", { p_group_id: groupId });
   if (error) throw error;
-  return [...new Set((data ?? []).map((row) => row.month_start))];
+  return (data ?? []).map((row) => row.month_start);
 }

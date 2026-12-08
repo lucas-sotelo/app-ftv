@@ -40,10 +40,13 @@ export default async function proxy(request: NextRequest) {
   // Uma falha de rede ao validar a sessão não pode derrubar a navegação
   // inteira: o pior caso é a página tratar o usuário como anônimo, e a RLS
   // continua sendo quem decide o acesso aos dados.
-  let user = null;
+  // getClaims() verifica o JWT localmente (chaves assimétricas/JWKS em
+  // cache) e só renova a sessão quando o token está para expirar — ao
+  // contrário de getUser(), que ia ao servidor de Auth em TODA navegação.
+  let user: { sub: string } | null = null;
   try {
-    const result = await supabase.auth.getUser();
-    user = result.data.user;
+    const { data } = await supabase.auth.getClaims();
+    user = data?.claims?.sub ? { sub: data.claims.sub } : null;
   } catch {
     return response;
   }

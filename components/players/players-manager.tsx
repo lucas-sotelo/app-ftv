@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, ChevronDown, ChevronUp, Plus, UserRound } from "lucide-react";
+import { Camera, ChevronDown, ChevronUp, Plus, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -9,6 +9,7 @@ import { QuickPlayerDialog } from "@/components/matches/quick-player-dialog";
 import { PlayerAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,10 +21,13 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
+  deletePlayerAction,
   linkPlayerToUserAction,
+  renamePlayerAction,
   reorderPlayersAction,
   setPlayerActiveAction,
   setPlayerAvatarAction,
+  setPlayerGuestAction,
   updatePlayerNicknameAction,
 } from "@/lib/actions/players";
 import type { GroupMemberEntry } from "@/lib/data/groups";
@@ -212,6 +216,35 @@ export function PlayersManager({
               </div>
 
               <div className="flex flex-col gap-1">
+                <label htmlFor={`name-${player.id}`} className="text-muted-foreground text-xs">
+                  Nome
+                </label>
+                <Input
+                  id={`name-${player.id}`}
+                  // key força o reset do valor quando o nome muda no servidor
+                  // (ou quando a gravação falha e o refresh devolve o antigo).
+                  key={`name-${player.id}-${player.display_name}`}
+                  defaultValue={player.display_name}
+                  maxLength={40}
+                  required
+                  disabled={busy === player.id}
+                  onBlur={(event) => {
+                    const value = event.target.value.trim();
+                    if (!value) {
+                      event.target.value = player.display_name;
+                      return;
+                    }
+                    if (value === player.display_name) return;
+                    run(
+                      player.id,
+                      () => renamePlayerAction(player.id, slug, { displayName: value }),
+                      "Nome atualizado.",
+                    );
+                  }}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
                 <label htmlFor={`nickname-${player.id}`} className="text-muted-foreground text-xs">
                   Apelido (opcional)
                 </label>
@@ -234,7 +267,7 @@ export function PlayersManager({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <label className="flex items-center gap-2 text-sm">
                   <Switch
                     checked={player.active}
@@ -251,6 +284,45 @@ export function PlayersManager({
                   <span>{player.active ? "Ativo" : "Inativo"}</span>
                 </label>
 
+                <label className="flex items-center gap-2 text-sm">
+                  <Switch
+                    checked={player.is_guest}
+                    disabled={busy === player.id}
+                    onCheckedChange={(checked) =>
+                      run(
+                        player.id,
+                        () => setPlayerGuestAction(player.id, slug, checked),
+                        checked ? "Agora é convidado." : "Agora é jogador frequente.",
+                      )
+                    }
+                    aria-label={`Marcar ${player.display_name} como convidado`}
+                  />
+                  <span>Convidado</span>
+                </label>
+
+                <ConfirmDialog
+                  trigger={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive ml-auto"
+                      disabled={busy === player.id}
+                    >
+                      <Trash2 aria-hidden />
+                      Excluir
+                    </Button>
+                  }
+                  title={`Excluir ${player.display_name}?`}
+                  description="O cadastro será apagado de vez. Só é possível para quem ainda não tem partidas registradas; com histórico, desative o jogador."
+                  confirmLabel="Excluir"
+                  destructive
+                  onConfirm={() =>
+                    run(player.id, () => deletePlayerAction(player.id, slug), "Jogador excluído.")
+                  }
+                />
+              </div>
+
+              <div>
                 <Select
                   value={player.linked_user_id ?? UNLINKED}
                   onValueChange={(value) =>
@@ -263,7 +335,7 @@ export function PlayersManager({
                   }
                 >
                   <SelectTrigger
-                    className="w-auto min-w-44"
+                    className="w-full"
                     aria-label={`Conta vinculada a ${player.display_name}`}
                   >
                     <SelectValue />
@@ -290,8 +362,9 @@ export function PlayersManager({
       )}
 
       <p className="text-muted-foreground text-xs">
-        Jogadores não são apagados: desativar preserva todo o histórico de partidas. Um jogador
-        inativo não pode ser escalado em partidas novas.
+        Só dá para excluir quem ainda não jogou nenhuma partida; com histórico, desative o jogador
+        (ele não pode ser escalado em partidas novas, mas o histórico fica). Convidados jogam
+        normalmente, mas não entram no ranking.
       </p>
 
       <QuickPlayerDialog

@@ -101,6 +101,25 @@ export function resolveMonthPeriod(yearMonth: string, timeZone: string): Resolve
   return { preset: "month", from: asUtc(start), to: asUtc(next) };
 }
 
+const YEAR = /^\d{4}$/;
+
+export function isYear(value: string | null | undefined): value is string {
+  return !!value && YEAR.test(value);
+}
+
+/** Ano civil atual ("2026") no fuso do grupo. */
+export function currentYear(timeZone: string, now: Date = new Date()): string {
+  return String(new TZDate(now, timeZone).getFullYear());
+}
+
+/** Resolve um ano civil ("YYYY") para [from, to) em UTC, no fuso do grupo. */
+export function resolveYearPeriod(year: string, timeZone: string): ResolvedPeriod {
+  const y = Number(year);
+  const start = startOfYear(new TZDate(y, 0, 1, timeZone));
+  const next = startOfYear(new TZDate(y + 1, 0, 1, timeZone));
+  return { preset: "year", from: asUtc(start), to: asUtc(next) };
+}
+
 /** Serializa para os parâmetros das RPCs (timestamptz ISO ou null). */
 export function periodToRpcArgs(period: ResolvedPeriod) {
   return {

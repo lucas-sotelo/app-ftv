@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { LinkPendingBall } from "@/components/ui/link-pending-ball";
 import { fetchGlobalUserStats, fetchMyRankingPositions, listUserGroups } from "@/lib/data/groups";
 import { ROLE_LABELS } from "@/lib/permissions";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { OnboardingCards } from "./onboarding-cards";
 
@@ -23,9 +23,7 @@ export default async function HomePage({
   searchParams: Promise<{ convite?: string }>;
 }) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser(supabase);
   if (!user) redirect("/entrar");
 
   const { convite } = await searchParams;
@@ -79,8 +77,8 @@ export default async function HomePage({
 
           {uniqueGroups.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              Você ainda não faz parte de nenhum grupo. Crie o seu ou entre com um código de
-              convite abaixo.
+              Você ainda não faz parte de nenhum grupo. Crie o seu ou entre com um código de convite
+              abaixo.
             </p>
           ) : (
             <ul className="flex flex-col gap-2">
@@ -103,9 +101,7 @@ export default async function HomePage({
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">
                           <Trophy className="text-court-600 size-3.5 shrink-0" aria-hidden />
-                          <span className="block truncate text-sm font-semibold">
-                            {group.name}
-                          </span>
+                          <span className="block truncate text-sm font-semibold">{group.name}</span>
                         </span>
                         {group.city || rankingLabel ? (
                           <span className="text-muted-foreground block truncate text-xs">

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { FiltersBar } from "@/components/filters/filters-bar";
-import { MonthSelect } from "@/components/stats/month-select";
+import { MonthSelect, YearSelect } from "@/components/stats/month-select";
 import {
   ConfrontosDuplasTabContent,
   ConfrontosJogadoresTabContent,
@@ -23,13 +23,19 @@ import {
   parseStatsMonth,
   parseStatsTab,
   parseStatsView,
+  parseStatsYear,
   resolveFilterPeriod,
   type SearchParamsInput,
 } from "@/lib/stats/filters";
 import { parseSort } from "@/lib/stats/sort";
 import { createClient } from "@/lib/supabase/server";
 import { formatPlainDate } from "@/lib/utils/format";
-import { currentYearMonth, resolveMonthPeriod } from "@/lib/utils/period";
+import {
+  currentYear,
+  currentYearMonth,
+  resolveMonthPeriod,
+  resolveYearPeriod,
+} from "@/lib/utils/period";
 
 export const metadata: Metadata = { title: "Estatísticas" };
 export const dynamic = "force-dynamic";
@@ -47,6 +53,7 @@ const SUB_TABS = [
 
 const VIEW_TABS = [
   { value: "mensal", label: "Mensal" },
+  { value: "anual", label: "Anual" },
   { value: "geral", label: "Geral" },
 ];
 
@@ -73,13 +80,16 @@ export default async function StatsPage({
   const basePath = `/${groupSlug}/estatisticas`;
 
   // Na aba Individual o período não vem do filtro genérico: as sub-abas
-  // Mensal/Geral mandam (mês selecionado vs. todo o histórico do grupo).
+  // Mensal/Anual/Geral mandam (mês ou ano selecionado vs. todo o histórico).
   const statsView = parseStatsView(rawSearchParams);
   const statsMonth = parseStatsMonth(rawSearchParams, group.timezone);
+  const statsYear = parseStatsYear(rawSearchParams, group.timezone);
   const individualPeriod =
     statsView === "geral"
       ? { preset: "all" as const, from: null, to: null }
-      : resolveMonthPeriod(statsMonth, group.timezone);
+      : statsView === "anual"
+        ? resolveYearPeriod(statsYear, group.timezone)
+        : resolveMonthPeriod(statsMonth, group.timezone);
   const period =
     tab === "individual" ? individualPeriod : resolveFilterPeriod(filters, group.timezone);
   const pairMinGames = effectiveMinGames(filters);
@@ -103,6 +113,10 @@ export default async function StatsPage({
   // seletor, mesmo que ainda não tenham partida registrada.
   const monthOptions = Array.from(
     new Set([`${statsMonth}-01`, `${currentYearMonth(group.timezone)}-01`, ...statsMonths]),
+  ).sort((a, b) => (a < b ? 1 : -1));
+  // Anos com partida (derivados dos meses), mais o vigente e o selecionado.
+  const yearOptions = Array.from(
+    new Set([statsYear, currentYear(group.timezone), ...statsMonths.map((m) => m.slice(0, 4))]),
   ).sort((a, b) => (a < b ? 1 : -1));
 
   const filterProps = {
@@ -166,12 +180,17 @@ export default async function StatsPage({
               searchParams={rawSearchParams}
               paramName="visao"
               defaultValue="mensal"
-              label="Mensal ou geral"
+              label="Mensal, anual ou geral"
             />
           </div>
           {statsView === "mensal" ? (
             <div className="sm:w-56 sm:shrink-0">
               <MonthSelect value={statsMonth} months={monthOptions} />
+            </div>
+          ) : null}
+          {statsView === "anual" ? (
+            <div className="sm:w-40 sm:shrink-0">
+              <YearSelect value={statsYear} years={yearOptions} />
             </div>
           ) : null}
         </div>

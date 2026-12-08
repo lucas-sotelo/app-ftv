@@ -149,11 +149,15 @@ export default async function PlayerPage({
             />
             <StatTile
               label="Posição no ranking"
-              value={stat.meets_min_attendance ? `${stat.position}º` : "Aspirante"}
+              value={
+                stat.is_guest ? "—" : stat.meets_min_attendance ? `${stat.position}º` : "Aspirante"
+              }
               detail={
-                stat.meets_min_attendance
-                  ? "entre quem jogou no período"
-                  : `${Math.round(stat.attendance_percent)}% de presença · abaixo do mínimo`
+                stat.is_guest
+                  ? "convidado não entra no ranking"
+                  : stat.meets_min_attendance
+                    ? "entre quem jogou no período"
+                    : `${Math.round(stat.attendance_percent)}% de presença · abaixo do mínimo`
               }
             />
             <StatTile label="Vitórias" value={stat.wins} />
