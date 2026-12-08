@@ -21,6 +21,10 @@ import {
 } from "@/lib/stats/filters";
 import { createClient } from "@/lib/supabase/server";
 import { formatPercent, formatPlainDate } from "@/lib/utils/format";
+import { can } from "@/lib/permissions";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Pencil } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -127,6 +131,15 @@ export default async function PlayerPage({
           ) : null}
         </div>
       </header>
+
+      {can.managePlayers(context.role) ? (
+        <Button asChild variant="outline" size="sm" className="self-start">
+          <Link href={`/${groupSlug}/grupo/jogadores`}>
+            <Pencil aria-hidden />
+            {player.is_guest ? "Editar jogador (tornar fixo)" : "Editar jogador"}
+          </Link>
+        </Button>
+      ) : null}
 
       <FiltersBar
         filters={filters}

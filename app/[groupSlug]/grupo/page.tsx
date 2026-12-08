@@ -62,7 +62,15 @@ export default async function GroupPage({ params }: { params: Promise<{ groupSlu
         <CardHeader>
           <CardTitle>Membros</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-3">
+          <p className="text-muted-foreground text-xs">
+            Aqui aparecem só as pessoas com conta no app. Para editar jogadores (inclusive
+            convidados: nome, tipo, foto, vínculo com a conta), use{" "}
+            <Link href={`/${groupSlug}/grupo/jogadores`} className="text-foreground underline">
+              Jogadores
+            </Link>
+            .
+          </p>
           <MembersList
             members={members}
             groupId={group.id}
